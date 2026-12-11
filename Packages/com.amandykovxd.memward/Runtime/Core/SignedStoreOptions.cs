@@ -44,7 +44,7 @@ namespace MemWard
         /// <summary>Whether failed verification is reported as a <see cref="Detection"/>. Default true.</summary>
         public bool ReportDetections { get; set; } = true;
 
-        internal void Validate()
+        internal SignedStoreOptions ValidatedCopy()
         {
             if (SchemaVersion < 1)
             {
@@ -79,6 +79,26 @@ namespace MemWard
                     throw new ArgumentException("PreviousKeys must not contain null.", nameof(PreviousKeys));
                 }
             }
+
+            var copy = new SignedStoreOptions
+            {
+                SchemaVersion = SchemaVersion,
+                Context = Context,
+                RollbackAnchor = RollbackAnchor,
+                DetectionHub = DetectionHub,
+                ReportDetections = ReportDetections,
+            };
+            foreach (SigningKey key in PreviousKeys)
+            {
+                copy.PreviousKeys.Add(key);
+            }
+
+            foreach (StoreMigration migration in Migrations)
+            {
+                copy.Migrations.Add(migration);
+            }
+
+            return copy;
         }
     }
 

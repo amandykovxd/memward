@@ -48,13 +48,15 @@ namespace MemWard
         private long _generation;
         private bool _dirty;
 
-        /// <summary>Creates a store. Nothing is read until <see cref="Load"/> is called.</summary>
+        /// <summary>
+        /// Creates a store. The options are validated and copied, so later changes to them have no
+        /// effect. Nothing is read until <see cref="Load"/> is called.
+        /// </summary>
         public SignedStore(ISaveBackend backend, SigningKey key, SignedStoreOptions? options = null)
         {
             _backend = backend ?? throw new ArgumentNullException(nameof(backend));
             _key = key ?? throw new ArgumentNullException(nameof(key));
-            _options = options ?? new SignedStoreOptions();
-            _options.Validate();
+            _options = (options ?? new SignedStoreOptions()).ValidatedCopy();
             byte[] context = StrictUtf8.GetBytes(_options.Context);
             _contextPrefix = new byte[context.Length + 1];
             Buffer.BlockCopy(context, 0, _contextPrefix, 0, context.Length);

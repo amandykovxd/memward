@@ -605,6 +605,20 @@ namespace MemWard.Tests
         }
 
         [Fact]
+        public void Options_are_copied_at_construction()
+        {
+            var backend = new InMemorySaveBackend();
+            SignedStore old = NewStore(backend, OtherKey);
+            old.Save();
+
+            var options = Options();
+            var store = new SignedStore(backend, Key, options);
+            options.PreviousKeys.Add(OtherKey);
+            options.SchemaVersion = 0; // would be rejected by validation
+            Assert.Equal(StoreLoadStatus.Tampered, store.Load().Status);
+        }
+
+        [Fact]
         public void Duplicate_migrations_are_rejected()
         {
             Assert.Throws<ArgumentException>(() => NewStore(new InMemorySaveBackend(), configure: o =>
