@@ -138,6 +138,8 @@ namespace MemWard
         private double _windowEngine;
         private bool _windowHasEngine;
         private int _strikes;
+        private double _lastMonotonicRatio = double.NaN;
+        private double _lastEngineRatio = double.NaN;
 
         /// <summary>Creates a detector.</summary>
         /// <param name="options">Tuning; copied and validated. <c>null</c> uses defaults.</param>
@@ -154,10 +156,28 @@ namespace MemWard
         public event Action<Detection>? Detected;
 
         /// <summary>Monotonic/wall ratio of the last completed window, or NaN if none completed yet.</summary>
-        public double LastMonotonicRatio { get; private set; } = double.NaN;
+        public double LastMonotonicRatio
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _lastMonotonicRatio;
+                }
+            }
+        }
 
         /// <summary>Engine/wall ratio of the last completed window, or NaN if not available.</summary>
-        public double LastEngineRatio { get; private set; } = double.NaN;
+        public double LastEngineRatio
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _lastEngineRatio;
+                }
+            }
+        }
 
         /// <summary>Current number of consecutive suspicious windows.</summary>
         public int Strikes
@@ -278,8 +298,8 @@ namespace MemWard
             double monoRatio = _windowMonotonic / _windowReference;
             double engineRatio = _windowHasEngine ? _windowEngine / _windowReference : double.NaN;
             double seconds = _windowReference;
-            LastMonotonicRatio = monoRatio;
-            LastEngineRatio = engineRatio;
+            _lastMonotonicRatio = monoRatio;
+            _lastEngineRatio = engineRatio;
             ClearWindow();
 
             string? clock = null;
