@@ -1,0 +1,31 @@
+{
+  "name": "com.amandykovxd.memward",
+  "version": "0.1.0",
+  "displayName": "MemWard",
+  "description": "Client-side anti-tamper building blocks: masked value types that detect memory edits, HMAC-signed save storage with rollback detection, and a clock-comparison speedhack detector. Raises the bar against casual cheating; not a substitute for server authority.",
+  "unity": "2021.3",
+  "license": "MIT",
+  "author": {
+    "name": "amandykovxd",
+    "url": "https://github.com/amandykovxd"
+  },
+  "documentationUrl": "https://github.com/amandykovxd/memward#readme",
+  "changelogUrl": "https://github.com/amandykovxd/memward/blob/main/CHANGELOG.md",
+  "licensesUrl": "https://github.com/amandykovxd/memward/blob/main/LICENSE",
+  "keywords": [
+    "anti-cheat",
+    "anti-tamper",
+    "security",
+    "memory",
+    "save",
+    "hmac",
+    "speedhack"
+  ],
+  "samples": [
+    {
+      "displayName": "Quick Start",
+      "description": "Protected values, a signed PlayerPrefs save with a rollback anchor, and the speedhack monitor in one MonoBehaviour.",
+      "path": "Samples~/QuickStart"
+    }
+  ]
+}
