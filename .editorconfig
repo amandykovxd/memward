@@ -72,3 +72,9 @@ dotnet_diagnostic.CA1822.severity = none
 [*.meta]
 # Unity writes these with trailing spaces; keep them byte-for-byte.
 trim_trailing_whitespace = false
+
+[build/UnityCompileCheck/UnityStubs/**.cs]
+# Stubs mirror Unity's public API names (lowercase properties, attribute names without the
+# Attribute suffix), so the repository's naming and style rules do not apply.
+generated_code = true
+dotnet_diagnostic.IDE1006.severity = none
