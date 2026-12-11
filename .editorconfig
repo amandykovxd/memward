@@ -68,3 +68,7 @@ dotnet_diagnostic.CA1861.severity = none
 dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.CA1515.severity = none
 dotnet_diagnostic.CA1822.severity = none
+
+[*.meta]
+# Unity writes these with trailing spaces; keep them byte-for-byte.
+trim_trailing_whitespace = false
