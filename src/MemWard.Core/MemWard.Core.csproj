@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The engine-agnostic core. Its sources live inside the Unity package
+    (Packages/com.amandykovxd.memward/Runtime/Core) so that Unity compiles exactly
+    the same files; this project builds them as a plain netstandard2.1 library.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <!-- Unity 2021.3 supports C# 9; keep the shared sources within that. -->
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>MemWard.Core</AssemblyName>
+    <RootNamespace>MemWard</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../Packages/com.amandykovxd.memward/Runtime/Core/**/*.cs" LinkBase="Core" />
+  </ItemGroup>
+
+</Project>
