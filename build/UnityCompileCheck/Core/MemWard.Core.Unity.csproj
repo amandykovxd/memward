@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The core sources compiled the way Unity compiles them (Unity defines on). See ../README.md. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <DefineConstants>$(DefineConstants);UNITY_5_3_OR_NEWER;UNITY_2021_3_OR_NEWER</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>MemWard.Core</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../../Packages/com.amandykovxd.memward/Runtime/Core/**/*.cs" LinkBase="Core" />
+    <ProjectReference Include="../UnityStubs/UnityEngine.Stubs.csproj" />
+  </ItemGroup>
+
+</Project>

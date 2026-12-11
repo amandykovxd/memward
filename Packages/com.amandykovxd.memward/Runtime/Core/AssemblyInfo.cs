@@ -5,4 +5,5 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("MemWard.Unity")]
 [assembly: InternalsVisibleTo("MemWard.Unity.Editor")]
 [assembly: InternalsVisibleTo("MemWard.Core.Tests")]
+[assembly: InternalsVisibleTo("MemWard.Unity.Tests")]
 [assembly: InternalsVisibleTo("MemWard.Benchmarks")]

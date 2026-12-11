@@ -68,3 +68,18 @@ dotnet_diagnostic.CA1861.severity = none
 dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.CA1515.severity = none
 dotnet_diagnostic.CA1822.severity = none
+
+[*.meta]
+# Unity writes these with trailing spaces; keep them byte-for-byte.
+trim_trailing_whitespace = false
+
+[build/UnityCompileCheck/UnityStubs/**.cs]
+# Stubs mirror Unity's public API names (lowercase properties, attribute names without the
+# Attribute suffix), so the repository's naming and style rules do not apply.
+generated_code = true
+dotnet_diagnostic.IDE1006.severity = none
+
+[Packages/com.amandykovxd.memward/{Runtime/Unity,Editor,Samples~}/**.cs]
+# Unity does not serialize readonly fields, so [SerializeField] fields must stay writable.
+dotnet_style_readonly_field = false:none
+dotnet_diagnostic.IDE0044.severity = none

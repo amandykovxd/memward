@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Compiles the package samples (Samples~ is not compiled by Unity until imported). -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <DefineConstants>$(DefineConstants);UNITY_5_3_OR_NEWER;UNITY_2021_3_OR_NEWER</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>MemWard.Samples</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../../Packages/com.amandykovxd.memward/Samples~/**/*.cs" LinkBase="Samples" />
+    <ProjectReference Include="../Core/MemWard.Core.Unity.csproj" />
+    <ProjectReference Include="../Runtime/MemWard.Unity.csproj" />
+    <ProjectReference Include="../UnityStubs/UnityEngine.Stubs.csproj" />
+  </ItemGroup>
+
+</Project>

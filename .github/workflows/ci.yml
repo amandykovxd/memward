@@ -64,3 +64,28 @@ jobs:
 
       - name: dotnet format
         run: dotnet format MemWard.sln --verify-no-changes --severity warn
+
+  unity-package:
+    name: unity package layout
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Every package asset has a unique .meta file
+        run: python3 tools/unity_meta.py check
+
+      - name: package.json is valid and matches the folder name
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, re, sys
+          root = pathlib.Path("Packages/com.amandykovxd.memward")
+          manifest = json.loads((root / "package.json").read_text())
+          assert manifest["name"] == root.name, manifest["name"]
+          assert re.fullmatch(r"\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?", manifest["version"]), manifest["version"]
+          for sample in manifest.get("samples", []):
+              assert (root / sample["path"]).is_dir(), sample["path"]
+          print("package.json ok:", manifest["name"], manifest["version"])
+          PY
