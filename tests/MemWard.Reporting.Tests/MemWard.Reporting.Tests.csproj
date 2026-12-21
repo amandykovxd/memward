@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/MemWard.Reporting/MemWard.Reporting.csproj" />
+    <ProjectReference Include="../../src/MemWard.Reporting.Http/MemWard.Reporting.Http.csproj" />
   </ItemGroup>
 
   <ItemGroup>
