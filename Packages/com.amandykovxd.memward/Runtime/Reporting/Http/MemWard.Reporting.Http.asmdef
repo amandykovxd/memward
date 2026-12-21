@@ -1,0 +1,18 @@
+{
+  "name": "MemWard.Reporting.Http",
+  "rootNamespace": "MemWard.Reporting",
+  "references": [
+    "MemWard.Reporting"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "NET_STANDARD_2_1"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": true
+}

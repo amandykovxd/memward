@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The optional HttpClient transport for MemWard.Reporting (Runtime/Reporting/Http in the package). -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>MemWard.Reporting.Http</AssemblyName>
+    <RootNamespace>MemWard.Reporting</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../Packages/com.amandykovxd.memward/Runtime/Reporting/Http/**/*.cs" LinkBase="Reporting/Http" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../MemWard.Reporting/MemWard.Reporting.csproj" />
+  </ItemGroup>
+
+</Project>

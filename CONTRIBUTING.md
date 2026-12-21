@@ -11,6 +11,10 @@ and devices).
 - .NET 10 SDK (`global.json` allows newer feature bands).
 - Python 3 for `tools/unity_meta.py`.
 - Unity is optional. The Unity layer is compiled against stubs in `build/UnityCompileCheck`.
+- Optional: a checkout of [anticheat](https://github.com/amandykovxd/anticheat) and Python 3.9+.
+  With `MEMWARD_ANTICHEAT_DIR` set to the checkout's absolute path, four reporting tests run
+  anticheat's reference receiver, shipper and verifier; without it they are skipped. CI sets
+  `MEMWARD_REQUIRE_ANTICHEAT=1`, which turns the skip into a failure.
 
 ```sh
 dotnet build MemWard.sln
@@ -28,6 +32,10 @@ python3 tools/unity_meta.py check
   commit the result; never change an existing GUID.
 - **Warnings are errors.** Analyzers, nullable annotations and formatting are enforced in CI.
 - **Tests do not sleep.** Use `ManualTimeSource` for anything time-related.
+- **The anticheat format is anticheat's.** `MemWard.Reporting` must match anticheat's
+  `docs/event-schema.md` and `docs/transport-integration.md` exactly; do not add envelope fields.
+  When anticheat changes them, update the pinned commit in `.github/workflows/ci.yml` together
+  with the adapter.
 - **Be honest in docs.** Do not claim protection the code does not provide, and do not publish
   benchmark numbers you did not measure (state the machine and runtime when you do).
 - **Original work only.** Do not copy code, API names or documentation from commercial products.
