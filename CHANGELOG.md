@@ -25,9 +25,18 @@ All notable changes to this project are documented here. The format follows
 - UPM package `com.amandykovxd.memward` with asmdefs, `.meta` files, inspector drawers for all
   protected types and a Quick Start sample.
 - CI on Linux, Windows and macOS; the Unity layer is compiled against hand-written API stubs.
+- Optional `MemWard.Reporting` assembly for the [anticheat](https://github.com/amandykovxd/anticheat)
+  telemetry format (#11): `AnticheatEventLog` turns detections into hash-chained schema 5 events,
+  `AnticheatReceiverClient` sends them to an anticheat receiver (protocol 1: sessions, ordered
+  batches, heartbeats, byte-identical retries, new sessions after the receiver ends one) through a
+  pluggable `IAnticheatTransport`, and `AnticheatJsonlWriter` writes them as a JSONL log for
+  anticheat's verifier and shipper. `MemWard.Reporting.Http` adds an `HttpClient` transport. CI
+  checks the output against anticheat's reference receiver, shipper and verifier.
 
 ### Known limitations
 - The Unity layer has not been run inside the Unity editor, a player or IL2CPP (#4).
 - No benchmarks yet (#5).
+- `MemWard.Reporting.Http` needs the .NET Standard 2.1 API compatibility level and does not work in
+  WebGL players; there is no `UnityWebRequest` transport yet.
 
 [Unreleased]: https://github.com/amandykovxd/memward/commits/main
