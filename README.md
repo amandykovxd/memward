@@ -15,6 +15,9 @@ Client-side anti-tamper building blocks for Unity games, MIT licensed:
   If your game talks to a server, it can also check the local clock against server timestamps.
 - **One detection API** (`DetectionHub`, `IDetectionSink`). Every component reports here, and you
   decide what to do: log it, send it to your server, or ignore it.
+- **Optional anticheat reporting** (`MemWard.Reporting`). Turns detections into the hash-chained
+  events of the [anticheat](https://github.com/amandykovxd/anticheat) telemetry project and sends
+  them to its receiver, or writes them to a JSONL log that its tools verify and ship.
 
 > **Status: pre-release (no tagged version yet).** The engine-agnostic core is implemented and
 > tested. The Unity layer compiles in CI against hand-written API stubs but **has not yet been run
@@ -122,6 +125,87 @@ DetectionHub.Default.Subscribe(reporter);
 // later, e.g. at the end of a match:
 await reporter.FlushAsync();
 ```
+
+### Sending detections to an anticheat receiver
+
+The optional `MemWard.Reporting` assembly writes the event format and speaks the receiver protocol
+of the [anticheat](https://github.com/amandykovxd/anticheat) telemetry project (event schema 5,
+receiver protocol 1), so detections from the game reach the same receiver as the collector's
+events. It contains no network code: requests go through an `IAnticheatTransport`, and the
+separate `MemWard.Reporting.Http` assembly provides one built on `HttpClient`.
+
+```csharp
+using System;
+using MemWard;
+using MemWard.Reporting;
+
+var transport = new HttpClientAnticheatTransport(
+    new Uri("https://telemetry.example.com:8443"), endpointToken); // the receiver's AC_RECEIVER_TOKEN
+var client = new AnticheatReceiverClient(transport, new AnticheatReceiverOptions
+{
+    CollectorId = "mygame-eu", // any ID that is not one of the receiver's --trusted-collector IDs
+});
+var reporter = new BufferedDetectionReporter(client.SendAsync);
+DetectionHub.Default.Subscribe(reporter);
+
+// Every few seconds, well within the receiver's heartbeat interval (15 s by default):
+await reporter.FlushAsync(); // new detections, in order
+await client.FlushAsync();   // retries, and the heartbeat that keeps the session open
+```
+
+Each session starts with a `log_segment_opened` record (`agent` `memward`, `schema` 5, a random
+`chain_seed`), and every detection becomes one record chained to the previous one with SHA-256:
+
+| `DetectionKind` | `event` | Default `severity` | `details.reason` |
+|---|---|---|---|
+| `ValueTamper` | `memward_value_tamper` | `high` | `value_tamper` |
+| `SaveTamper` | `memward_save_tamper` | `medium` | `save_tamper` |
+| `SaveRollback` | `memward_save_rollback` | `medium` | `save_rollback` |
+| `SpeedHack` | `memward_speed_hack` | `medium` | `speed_hack` |
+| `Custom` | `memward_custom` | `medium` | `custom` |
+| any other value | `memward_detection` | `medium` | `unclassified` |
+
+The record's `timestamp` is `Detection.TimestampUtc` and its `pid` is the game's process ID
+(`AnticheatEventOptions.ProcessId`). `details` holds `kind`, `source`, `message` and `data` as in
+`Detection.ToJson()`, plus `reason`, `source_trust` (`untrusted_user_mode`) and `verdict`
+(`signal_only`). `AnticheatEventOptions.Severity` picks other severities. As in the collector, a
+record whose body would reach 16 KiB keeps its envelope and gets the details
+`{"dropped":true,"reason":"details_too_large"}`.
+
+Delivery:
+
+- Records go out in order, in batches of up to 128 records or 1 MiB (`MaxBatchRecords`,
+  `MaxBatchBytes`). A request that got no answer, a timeout, HTTP 5xx, 408 or 429 is repeated byte
+  for byte before anything else, so the receiver keeps each record once. `SendAsync` does not take
+  new detections while older records are undelivered, so they wait in the reporter's bounded
+  buffer.
+- Any other 4xx answer (a wrong token, a record the receiver rejects) stops the client:
+  `client.Fault` holds the error and every later call throws.
+- If the receiver ends the session, for example because the game stopped calling `FlushAsync`
+  while it was suspended, the client registers a new session and moves into it the detections the
+  receiver had not accepted.
+- `HeartbeatAsync()` returns the receiver's clock in Unix milliseconds; divided by 1000 it can go
+  to `SpeedhackDetector.AddServerTime`.
+
+To write the same records to a file instead, for anticheat's own tools:
+
+```csharp
+using var log = AnticheatJsonlWriter.Open(Path.Combine(Application.persistentDataPath, "memward-events.jsonl"));
+DetectionHub.Default.Subscribe(log);
+```
+
+`tools/verify_log.py` checks the chain of such a file and `tools/telemetry_shipper.py --log` sends
+it to a receiver. Each `Open` appends a new segment that starts again at `seq` 1, as a restarted
+collector does: the shipper sends each segment as its own session, while `verify_log.py` reports
+the restart as a sequence gap, so give it one segment per file.
+
+What this does not do: the chain lets a receiver prove that no record between its checkpoints was
+changed, removed or reordered after it was written. It does not make the records true. The game
+writes them on a machine the player controls, and the endpoint token ships inside the game, so
+anyone who extracts it can open sessions of their own. Treat these events as untrusted signals,
+as `source_trust` says. `MemWard.Reporting.Http` is compiled only with the .NET Standard 2.1 API
+compatibility level, and `HttpClient` cannot reach the network from WebGL players; implement
+`IAnticheatTransport` with `UnityWebRequest` there.
 
 ### Signed saves
 
@@ -250,13 +334,19 @@ can unit-test what your game does on a detection.
 
 ## What is verified
 
-- **163 tests** (xUnit + FsCheck): 156 for the core and 7 for `ProtectedVector3`. They cover
-  property-based round-trips for every type, deterministic detection of any single-field edit,
-  an exhaustive single-bit-flip sweep over a signed save, every truncation length, malformed but
-  validly signed bodies, rollback, migration, key rotation, and simulated clocks for the speedhack
-  detector (hitches, suspend, NTP steps, 1.5x to 1000x speedups, slow motion) and its
-  server-time check (latency jitter, reordering, lag spikes, outages, 1.5x/2x/0.5x hacks that
-  scale every local clock).
+- **253 tests** (xUnit + FsCheck): 156 for the core, 7 for `ProtectedVector3` and 90 for the
+  anticheat reporting adapter. They cover property-based round-trips for every type,
+  deterministic detection of any single-field edit, an exhaustive single-bit-flip sweep over a
+  signed save, every truncation length, malformed but validly signed bodies, rollback, migration,
+  key rotation, and simulated clocks for the speedhack detector (hitches, suspend, NTP steps, 1.5x
+  to 1000x speedups, slow motion) and its server-time check (latency jitter, reordering, lag
+  spikes, outages, 1.5x/2x/0.5x hacks that scale every local clock). The adapter's records are
+  compared byte for byte with independently computed ones, and its client is run against an
+  in-memory receiver that drops requests and answers, fails, and ends sessions.
+- **Against anticheat's own tools:** CI runs anticheat's `reference_receiver.py`,
+  `telemetry_shipper.py` and `verify_log.py` (at a pinned commit) on the adapter's output on all
+  three operating systems: the receiver accepts the client's sessions, batches and heartbeats and
+  rejects an edited record, the shipper delivers the JSONL log, and the verifier accepts it.
 - CI on Ubuntu, Windows and macOS: build with analyzers and warnings as errors, nullable enabled,
   `dotnet format --verify-no-changes`, and a check that every package asset has a `.meta` file.
   Actions are pinned by SHA and run with `permissions: contents: read`.
@@ -284,7 +374,8 @@ measured with BenchmarkDotNet ([#5](https://github.com/amandykovxd/memward/issue
   client a little harder to tamper with and gives you telemetry.
 - **Kernel/user-mode anti-cheat** (for example the author's
   [anticheat](https://github.com/amandykovxd/anticheat) telemetry project for Windows) works at the
-  OS level and is a different, much heavier category.
+  OS level and is a different, much heavier category. MemWard can report into its receiver (see
+  [Sending detections to an anticheat receiver](#sending-detections-to-an-anticheat-receiver)).
 
 ## Roadmap
 
@@ -296,7 +387,6 @@ Good first issues and help wanted:
 - [#7](https://github.com/amandykovxd/memward/issues/7) Optional throttling of repeated detections, *good first issue*
 - [#8](https://github.com/amandykovxd/memward/issues/8) Unity Test Framework tests, *help wanted*
 - [#9](https://github.com/amandykovxd/memward/issues/9) Run core tests on net8.0/Mono, *good first issue*
-- [#11](https://github.com/amandykovxd/memward/issues/11) Adapter for the anticheat telemetry receiver
 
 ## Building
 
@@ -310,7 +400,17 @@ python3 tools/unity_meta.py check
 ```
 
 Core sources live in `Packages/com.amandykovxd.memward/Runtime/Core` and are compiled by both
-Unity and `src/MemWard.Core` (`netstandard2.1`, C# 9).
+Unity and `src/MemWard.Core` (`netstandard2.1`, C# 9). The reporting adapter lives in
+`Runtime/Reporting` and is compiled by `src/MemWard.Reporting` and `src/MemWard.Reporting.Http`.
+
+Four tests run anticheat's own Python tools. They are skipped unless `MEMWARD_ANTICHEAT_DIR`
+points to a checkout of [anticheat](https://github.com/amandykovxd/anticheat) and Python 3.9 or
+newer is on the `PATH` (or in `MEMWARD_PYTHON`):
+
+```sh
+git clone https://github.com/amandykovxd/anticheat ../anticheat
+MEMWARD_ANTICHEAT_DIR="$(cd ../anticheat && pwd)" dotnet test MemWard.sln
+```
 
 ## Contributing and security
 

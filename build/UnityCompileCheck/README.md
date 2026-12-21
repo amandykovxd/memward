@@ -14,6 +14,10 @@ The projects here compile the package exactly as Unity's asmdefs split it:
 | `Editor/` | `MemWard.Unity.Editor` | `Editor/**` | same + `UNITY_EDITOR` |
 | `Samples/` | (imported sample) | `Samples~/**` | same |
 
+`MemWard.Reporting` and `MemWard.Reporting.Http` (`Runtime/Reporting/**`) have no Unity-specific
+code and set `noEngineReferences`, so they are compiled only by `src/MemWard.Reporting` and
+`src/MemWard.Reporting.Http`, with the same language version and target.
+
 What this proves: the Unity-specific code paths (`#if UNITY_5_3_OR_NEWER`) compile with C# 9,
 nullable annotations and the repository's analyzers, against the API surface as the stubs
 describe it.
