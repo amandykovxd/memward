@@ -32,6 +32,16 @@ jobs:
         with:
           persist-credentials: false
 
+      # anticheat's reference receiver, shipper and log verifier, at the commit whose event schema
+      # and receiver protocol MemWard.Reporting implements. Update it together with the adapter.
+      - name: Check out anticheat's tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: amandykovxd/anticheat
+          ref: 571e4f2a6406aa7b47c89f558d5b602c63a01c82
+          path: .external/anticheat
+          persist-credentials: false
+
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
@@ -40,6 +50,9 @@ jobs:
         run: dotnet build MemWard.sln --configuration Release
 
       - name: Test
+        env:
+          MEMWARD_ANTICHEAT_DIR: ${{ github.workspace }}/.external/anticheat
+          MEMWARD_REQUIRE_ANTICHEAT: "1"
         run: dotnet test MemWard.sln --configuration Release --no-build --logger "trx;LogFileName=results.trx" --results-directory TestResults
 
       - name: Upload test results
