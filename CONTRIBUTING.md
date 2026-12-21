@@ -8,7 +8,7 @@ and devices).
 
 ## Setup
 
-- .NET 10 SDK (`global.json` allows newer feature bands).
+- .NET 10 SDK (`global.json` allows newer feature bands) and the .NET 8 runtime for the core tests.
 - Python 3 for `tools/unity_meta.py`.
 - Unity is optional. The Unity layer is compiled against stubs in `build/UnityCompileCheck`.
 - Optional: a checkout of [anticheat](https://github.com/amandykovxd/anticheat) and Python 3.9+.
@@ -22,6 +22,11 @@ dotnet test MemWard.sln
 dotnet format MemWard.sln --verify-no-changes
 python3 tools/unity_meta.py check
 ```
+
+`dotnet test tests/MemWard.Core.Tests` runs the suite on .NET 8 and .NET 10.
+Its current xUnit test host targets modern .NET. Classic Mono 6.x does not run
+those test targets. Verifying Unity's scripting runtime still requires a separate
+Unity test run.
 
 ## Rules of thumb
 
