@@ -3,10 +3,12 @@
 // them). They behave as Unity's scripting reference says, not as the engine was seen to behave:
 //  - everything runs on the main thread, and results arrive in later frames through AsyncOperation.completed;
 //  - nothing can be changed after SendWebRequest;
-//  - timeout and Abort end the request with an error and without a status;
+//  - timeout and Abort end the request with an error;
 //  - a redirect is followed up to redirectLimit times, with the same headers, and is an error at limit 0;
 //  - the body goes to DownloadHandler.ReceiveData in pieces, and returning false aborts the request. A null
 //    buffer comes first, because the example in Unity's manual expects null and empty ones.
+// Not documented, but seen in logs on Unity's forum and in third-party copies of its browser code: in WebGL
+// every request that fails has status 500 (see Network.IsBrowser).
 #nullable enable
 using System;
 using System.Collections.Generic;
@@ -145,7 +147,7 @@ namespace UnityEngine.Networking
         {
             if (_redirects == _redirectLimit)
             {
-                _responseCode = _player.Network.HidesRefusedRedirects ? 0 : _answer!.Status;
+                _responseCode = _answer!.Status;
                 Finish(Result.ConnectionError, "Redirect limit exceeded");
                 return;
             }
@@ -203,6 +205,11 @@ namespace UnityEngine.Networking
 
         private void Finish(Result result, string? error)
         {
+            if (_player.Network.IsBrowser && (result == Result.ConnectionError || result == Result.DataProcessingError))
+            {
+                _responseCode = 500;
+            }
+
             _result = result;
             _error = error;
             _player.Network.InFlight.Remove(this);

@@ -84,14 +84,18 @@ namespace MemWard.WebGL.Tests
             Assert.Equal("{\"error\":{\"code\":\"x\"}}", response.Body);
         });
 
-        [Fact]
-        public void Throws_when_no_complete_answer_arrives() => Player.Run(async player =>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void Throws_when_no_complete_answer_arrives(bool browser) => Player.Run(async player =>
         {
+            player.Network.IsBrowser = browser;
             var transport = new UnityWebRequestAnticheatTransport(Receiver, Token);
             ServerAnswer[] failures =
             {
                 ServerAnswer.NoConnection,
                 new ServerAnswer(200, "{\"accepted\":tr") { BreaksOff = true },
+                new ServerAnswer(409, "{\"error\":{\"code\":\"session_t") { BreaksOff = true },
                 new ServerAnswer(503, "{\"err") { BreaksOff = true },
                 new ServerAnswer(0), // finished, but without a status
             };
@@ -208,11 +212,11 @@ namespace MemWard.WebGL.Tests
                 : new ServerAnswer(200, "{}");
             var transport = new UnityWebRequestAnticheatTransport(Receiver, Token);
 
-            player.Network.HidesRefusedRedirects = false;
+            player.Network.IsBrowser = false;
             AnticheatTransportResponse response = await transport.SendAsync("POST", "/v1/sessions", "{}", CancellationToken.None);
             Assert.Equal(status, response.StatusCode);
 
-            player.Network.HidesRefusedRedirects = true;
+            player.Network.IsBrowser = true;
             await Assert.ThrowsAsync<IOException>(() => transport.SendAsync("POST", "/v1/sessions", "{}", CancellationToken.None));
 
             Assert.Equal(new[] { "receiver.test", "receiver.test" }, player.Network.Requests.Select(r => r.Uri.Host));

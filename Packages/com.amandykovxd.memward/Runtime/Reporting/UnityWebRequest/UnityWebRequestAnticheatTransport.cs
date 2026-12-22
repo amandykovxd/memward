@@ -139,8 +139,9 @@ namespace MemWard.Reporting
                     + AnticheatEndpoint.MaxResponseBytes.ToString(CultureInfo.InvariantCulture) + " bytes.");
             }
 
-            // Unity reports a refused redirect as a connection error. It is an answer all the same, if the
-            // status can be seen; a browser may hide it.
+            // The status alone proves nothing: failed requests seem to have status 500 in WebGL players. Unity
+            // reports a refused redirect as a connection error, too, but if its status can be seen (not in a
+            // browser), it is the receiver's answer.
             long status = request.responseCode;
             bool answered = request.result == UnityWebRequest.Result.Success
                 || request.result == UnityWebRequest.Result.ProtocolError

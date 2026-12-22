@@ -434,8 +434,8 @@ can unit-test what your game does on a detection.
 
 ## What is verified
 
-- **313 tests** (xUnit + FsCheck): 157 for the core, 7 for `ProtectedVector3`, 101 for the
-  anticheat reporting adapter and 48 for reporting from WebGL. They cover property-based round-trips
+- **314 tests** (xUnit + FsCheck): 157 for the core, 7 for `ProtectedVector3`, 101 for the
+  anticheat reporting adapter and 49 for reporting from WebGL. They cover property-based round-trips
   for every type, detection of any single-field edit, an exhaustive single-bit-flip sweep over a
   signed save, every truncation length, malformed but validly signed bodies, rollback, migration,
   key rotation, and simulated clocks for the speedhack detector (hitches, suspend, NTP steps, 1.5x
@@ -456,11 +456,12 @@ can unit-test what your game does on a detection.
   and the sample. This shows the code type-checks against the API *as the stubs describe it*.
 - **Reporting from WebGL:** the core, the adapter and the `UnityWebRequest` transport are compiled
   with `UNITY_WEBGL` defined and run on a single simulated thread, frame by frame, against a fake
-  `UnityWebRequest` written from Unity's documentation. The tests cover HTTP errors, connections
-  that fail or break off, timeouts, cancellation, answers that are too large, redirects, endpoints
-  that are not HTTPS, and detections that arrive exactly once despite such failures. They fail when
-  work continues on a second thread. But they run on .NET's class library, not on Unity's, so they
-  cannot rule out every problem of that kind.
+  `UnityWebRequest`. The fake follows Unity's documentation and, for the status of a request that
+  fails in WebGL, logs on Unity's forum. The tests cover HTTP errors, connections that fail or break
+  off, timeouts, cancellation, answers that are too large, redirects, endpoints that are not HTTPS,
+  and detections that arrive exactly once despite such failures. They fail when work continues on a
+  second thread. But they run on .NET's class library, not on Unity's, so they cannot rule out every
+  problem of that kind.
 - **Not verified:** none of this has been run in the Unity editor, in a player, with IL2CPP or in a
   browser ([#4](https://github.com/amandykovxd/memward/issues/4)).
 

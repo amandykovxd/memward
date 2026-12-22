@@ -16,10 +16,10 @@ namespace MemWard.WebGLPlayer
         internal List<ServerRequest> Requests { get; } = new List<ServerRequest>();
 
         /// <summary>
-        /// Whether a redirect that is not followed leaves no status behind, as when a browser refuses it.
-        /// Otherwise the request reports the redirect's status.
+        /// Whether requests fail as in a WebGL player: with status 500, whatever happened. Otherwise they
+        /// have the status that arrived, if any, which also shows a redirect that was not followed.
         /// </summary>
-        internal bool HidesRefusedRedirects { get; set; } = true;
+        internal bool IsBrowser { get; set; } = true;
 
         /// <summary>Requests aborted while in progress.</summary>
         internal int Aborted { get; set; }
