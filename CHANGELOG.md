@@ -40,7 +40,7 @@ All notable changes to this project are documented here. The format follows
 - Run the core test project on both .NET 8 and .NET 10 (#9).
 
 ### Fixed
-- `HttpClientAnticheatTransport` no longer follows redirects. A redirect sent the records, and
+- `HttpClientAnticheatTransport` no longer follows redirects. A redirect could take the records, and
   probably also the endpoint token in some Unity players, to whatever host it named.
 - `BufferedDetectionReporter.FlushAsync` and overlapping `AnticheatReceiverClient` calls no longer
   need a thread pool. WebGL players have none, so a flush would have stopped there after its first
