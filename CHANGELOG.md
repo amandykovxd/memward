@@ -32,14 +32,24 @@ All notable changes to this project are documented here. The format follows
   pluggable `IAnticheatTransport`, and `AnticheatJsonlWriter` writes them as a JSONL log for
   anticheat's verifier and shipper. `MemWard.Reporting.Http` adds an `HttpClient` transport. CI
   checks the output against anticheat's reference receiver, shipper and verifier.
+- Optional `MemWard.Reporting.UnityWebRequest` assembly: a transport for WebGL players, where
+  `HttpClient` does not work. The README says what the server needs for a browser and why the
+  receiver's token must not be in such a build. Tested against a fake `UnityWebRequest` only (#4).
+
+### Changed
+- Run the core test project on both .NET 8 and .NET 10 (#9).
+
+### Fixed
+- `HttpClientAnticheatTransport` no longer follows redirects. A redirect could take the records, and
+  probably also the endpoint token in some Unity players, to whatever host it named.
+- `BufferedDetectionReporter.FlushAsync` and overlapping `AnticheatReceiverClient` calls no longer
+  need a thread pool. WebGL players have none, so a flush would have stopped there after its first
+  batch, and the client would have hung.
 
 ### Known limitations
 - The Unity layer has not been run inside the Unity editor, a player or IL2CPP (#4).
 - No benchmarks yet (#5).
 - `MemWard.Reporting.Http` needs the .NET Standard 2.1 API compatibility level and does not work in
-  WebGL players; there is no `UnityWebRequest` transport yet.
-
-### Changed
-- Run the core test project on both .NET 8 and .NET 10 (#9).
+  WebGL players; use `MemWard.Reporting.UnityWebRequest` there.
 
 [Unreleased]: https://github.com/amandykovxd/memward/commits/main

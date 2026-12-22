@@ -132,7 +132,8 @@ The optional `MemWard.Reporting` assembly writes the event format and speaks the
 of the [anticheat](https://github.com/amandykovxd/anticheat) telemetry project (event schema 5,
 receiver protocol 1), so detections from the game reach the same receiver as the collector's
 events. It contains no network code: requests go through an `IAnticheatTransport`, and the
-separate `MemWard.Reporting.Http` assembly provides one built on `HttpClient`.
+separate `MemWard.Reporting.Http` assembly provides one built on `HttpClient`. There is another one
+for [WebGL builds](#from-a-webgl-build).
 
 ```csharp
 using System;
@@ -204,8 +205,107 @@ changed, removed or reordered after it was written. It does not make the records
 writes them on a machine the player controls, and the endpoint token ships inside the game, so
 anyone who extracts it can open sessions of their own. Treat these events as untrusted signals,
 as `source_trust` says. `MemWard.Reporting.Http` is compiled only with the .NET Standard 2.1 API
-compatibility level, and `HttpClient` cannot reach the network from WebGL players; implement
-`IAnticheatTransport` with `UnityWebRequest` there.
+compatibility level.
+
+#### From a WebGL build
+
+`HttpClient` does not work in WebGL players. `UnityWebRequestAnticheatTransport` sends the same
+requests with `UnityWebRequest`. It is in the separate `MemWard.Reporting.UnityWebRequest` assembly,
+which is compiled if the project has Unity's built-in `com.unity.modules.unitywebrequest` module
+enabled. So far it has only been tested against a fake `UnityWebRequest`, not in Unity or in a
+browser ([#4](https://github.com/amandykovxd/memward/issues/4)).
+
+```csharp
+using System;
+using System.Collections;
+using System.Threading.Tasks;
+using MemWard;
+using MemWard.Reporting;
+using UnityEngine;
+
+public class DetectionUploader : MonoBehaviour
+{
+    public void Begin(string playerToken) // see "Everyone can read the token" below
+    {
+        var transport = new UnityWebRequestAnticheatTransport(
+            new Uri("https://play.example.com/anticheat"), playerToken);
+        var client = new AnticheatReceiverClient(
+            transport, new AnticheatReceiverOptions { CollectorId = "mygame-web" });
+        var reporter = new BufferedDetectionReporter(client.SendAsync);
+        DetectionHub.Default.Subscribe(reporter);
+        StartCoroutine(SendRegularly(reporter, client));
+    }
+
+    private static IEnumerator SendRegularly(BufferedDetectionReporter reporter, AnticheatReceiverClient client)
+    {
+        while (client.Fault is null)
+        {
+            Task sending = SendAsync(reporter, client);
+            yield return new WaitUntil(() => sending.IsCompleted);
+            yield return new WaitForSecondsRealtime(5f);
+        }
+    }
+
+    private static async Task SendAsync(BufferedDetectionReporter reporter, AnticheatReceiverClient client)
+    {
+        try
+        {
+            await reporter.FlushAsync();
+            await client.FlushAsync();
+        }
+        catch (Exception ex)
+        {
+            // Unless client.Fault is set, the next round sends the same request again.
+            Debug.LogWarning("Detections not delivered: " + ex.Message);
+        }
+    }
+}
+```
+
+The timeout (10 s unless you pass `timeoutSeconds`), the 1 MiB limit on answers, the `https://` rule
+and the refusal to follow redirects are those of the `HttpClient` transport. What is different in a
+WebGL player:
+
+- **One thread, no timers.** According to
+  [Unity's manual](https://docs.unity3d.com/6000.0/Documentation/Manual/web-dotnet-api-support.html),
+  `Task.Run` and `Task.Delay` hang the browser there, and a `CancellationTokenSource` does not time
+  out. That is why the example uses a coroutine. Waiting with `Wait()` or `Result` freezes the game,
+  and code after `ConfigureAwait(false)` may never run.
+- **Exceptions have to be enabled.** A failed request is reported by throwing. The default *Enable
+  Exceptions* setting is enough, but with *None* the first lost connection
+  [stops the game](https://docs.unity3d.com/2021.3/Documentation/Manual/webgl-building.html).
+- **No quit event.** Unity
+  [cannot tell the game](https://docs.unity3d.com/2021.3/Documentation/ScriptReference/MonoBehaviour.OnApplicationQuit.html)
+  that its tab is being closed, so detections from the last few seconds can be lost.
+
+**The server has to accept browsers.** The browser sends the requests. If the receiver is on another
+origin (scheme, host or port) than the game's page, the browser first asks it for permission with an
+`OPTIONS` request, and hands the game only answers with the right CORS headers. anticheat's reference
+receiver does not do this: it sends no CORS headers and answers `OPTIONS` with 501 (as of `571e4f2`,
+the commit CI uses). Put a reverse proxy with a certificate that browsers trust in front of it, and
+either
+
+- serve the receiver under the origin of the game's page. In the example the proxy passes
+  `https://play.example.com/anticheat/v1/...` on as `/v1/...`. This needs no CORS headers; or
+- let the proxy answer `OPTIONS` itself, with status 204 and without asking for a token, and add
+
+  | Header | Value | To |
+  |---|---|---|
+  | `Access-Control-Allow-Origin` | the origin of the page, such as `https://play.example.com` | every answer, errors too |
+  | `Access-Control-Allow-Headers` | `Authorization, Content-Type`, by name: [`*` does not cover](https://fetch.spec.whatwg.org/#cors-non-wildcard-request-header-name) `Authorization` | the answer to `OPTIONS` |
+
+These two headers are enough for the same request made with a plain `fetch`. If your Unity version
+needs more, the browser's console names what is missing. To the game, a request that the browser
+blocks looks like a lost connection, so the client keeps repeating it. The same goes for a redirect
+and for an error answer without the first header. The Unity editor does not apply these rules, so
+test with a real build.
+
+**Everyone can read the token.** Each player downloads the whole build, and the browser's developer
+tools show every request with its `Authorization` header. Do not ship the receiver's own token in a
+WebGL build: whoever has it can send events of their own, and you cannot replace it without updating
+the game. Let your backend give each player a token, and the proxy check it and put the receiver's in
+its place. The transport takes any token of at least 32 visible ASCII characters. Make it outlive a
+play session, because an answer of 401 stops the client.
 
 ### Signed saves
 
@@ -334,9 +434,9 @@ can unit-test what your game does on a detection.
 
 ## What is verified
 
-- **253 tests** (xUnit + FsCheck): 156 for the core, 7 for `ProtectedVector3` and 90 for the
-  anticheat reporting adapter. They cover property-based round-trips for every type,
-  deterministic detection of any single-field edit, an exhaustive single-bit-flip sweep over a
+- **314 tests** (xUnit + FsCheck): 157 for the core, 7 for `ProtectedVector3`, 101 for the
+  anticheat reporting adapter and 49 for reporting from WebGL. They cover property-based round-trips
+  for every type, detection of any single-field edit, an exhaustive single-bit-flip sweep over a
   signed save, every truncation length, malformed but validly signed bodies, rollback, migration,
   key rotation, and simulated clocks for the speedhack detector (hitches, suspend, NTP steps, 1.5x
   to 1000x speedups, slow motion) and its server-time check (latency jitter, reordering, lag
@@ -353,9 +453,17 @@ can unit-test what your game does on a detection.
 - **Unity layer:** compiled in CI against hand-written reference stubs of the few
   UnityEngine/UnityEditor members it uses (see
   [`build/UnityCompileCheck`](build/UnityCompileCheck/README.md)), including the editor drawers
-  and the sample. This shows the code type-checks against the API *as the stubs describe it*. It
-  has **not** been run in the editor, in a player, or with IL2CPP
-  ([#4](https://github.com/amandykovxd/memward/issues/4)).
+  and the sample. This shows the code type-checks against the API *as the stubs describe it*.
+- **Reporting from WebGL:** the core, the adapter and the `UnityWebRequest` transport are compiled
+  with `UNITY_WEBGL` defined and run on a single simulated thread, frame by frame, against a fake
+  `UnityWebRequest`. The fake follows Unity's documentation and, for the status of a request that
+  fails in WebGL, logs on Unity's forum. The tests cover HTTP errors, connections that fail or break
+  off, timeouts, cancellation, answers that are too large, redirects, endpoints that are not HTTPS,
+  and detections that arrive exactly once despite such failures. They fail when work continues on a
+  second thread. But they run on .NET's class library, not on Unity's, so they cannot rule out every
+  problem of that kind.
+- **Not verified:** none of this has been run in the Unity editor, in a player, with IL2CPP or in a
+  browser ([#4](https://github.com/amandykovxd/memward/issues/4)).
 
 ## Performance
 
@@ -386,7 +494,6 @@ Good first issues and help wanted:
 - [#6](https://github.com/amandykovxd/memward/issues/6) `ProtectedVector2` and `ProtectedQuaternion`, *good first issue*
 - [#7](https://github.com/amandykovxd/memward/issues/7) Optional throttling of repeated detections, *good first issue*
 - [#8](https://github.com/amandykovxd/memward/issues/8) Unity Test Framework tests, *help wanted*
-- [#9](https://github.com/amandykovxd/memward/issues/9) Run core tests on net8.0/Mono, *good first issue*
 
 ## Building
 
@@ -401,7 +508,8 @@ python3 tools/unity_meta.py check
 
 Core sources live in `Packages/com.amandykovxd.memward/Runtime/Core` and are compiled by both
 Unity and `src/MemWard.Core` (`netstandard2.1`, C# 9). The reporting adapter lives in
-`Runtime/Reporting` and is compiled by `src/MemWard.Reporting` and `src/MemWard.Reporting.Http`.
+`Runtime/Reporting` and is compiled by `src/MemWard.Reporting` and `src/MemWard.Reporting.Http`, and
+its `UnityWebRequest` transport by `build/UnityCompileCheck`.
 
 Four tests run anticheat's own Python tools. They are skipped unless `MEMWARD_ANTICHEAT_DIR`
 points to a checkout of [anticheat](https://github.com/amandykovxd/anticheat) and Python 3.9 or

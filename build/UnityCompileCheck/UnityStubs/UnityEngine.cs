@@ -41,6 +41,17 @@ namespace UnityEngine
     {
     }
 
+    public class YieldInstruction
+    {
+    }
+
+    public class AsyncOperation : YieldInstruction
+    {
+        public bool isDone => throw Stub.Fail();
+
+        public event Action<AsyncOperation> completed { add => throw Stub.Fail(); remove => throw Stub.Fail(); }
+    }
+
     // Vector3 is a plain data struct, so this stub is functional (fields, constructor, exact
     // equality) to let the Unity-layer unit tests run. Operators still throw.
     public struct Vector3 : IEquatable<Vector3>

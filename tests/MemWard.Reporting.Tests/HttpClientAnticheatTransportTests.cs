@@ -1,8 +1,12 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -85,6 +89,27 @@ namespace MemWard.Reporting.Tests
             using var transport = new HttpClientAnticheatTransport(new Uri("https://receiver.test"), Token, http);
 
             await Assert.ThrowsAsync<HttpRequestException>(() => transport.SendAsync("POST", "/v1/sessions", "{}", CancellationToken.None));
+        }
+
+        [Theory]
+        [InlineData(301)]
+        [InlineData(302)]
+        [InlineData(303)]
+        [InlineData(307)]
+        [InlineData(308)]
+        public async Task Does_not_follow_redirects(int status)
+        {
+            using var elsewhere = new LoopbackServer("200 OK", string.Empty);
+            using var receiver = new LoopbackServer(
+                status.ToString(CultureInfo.InvariantCulture) + " Redirect",
+                "Location: " + elsewhere.Url + "\r\n");
+            using var transport = new HttpClientAnticheatTransport(new Uri(receiver.Url), Token, allowInsecureHttp: true);
+
+            AnticheatTransportResponse response = await transport.SendAsync("POST", "/v1/sessions", "{}", CancellationToken.None);
+
+            Assert.Equal(status, response.StatusCode);
+            Assert.Contains("Authorization: Bearer " + Token, Assert.Single(receiver.Requests), StringComparison.Ordinal);
+            Assert.Empty(elsewhere.Requests);
         }
 
         [Theory]
@@ -201,6 +226,49 @@ namespace MemWard.Reporting.Tests
                     request.Content?.Headers.ContentLength,
                     body));
                 return await _respond(request, cancellationToken);
+            }
+        }
+
+        /// <summary>Gives every request on a loopback port the same answer, without a body, and keeps the request heads.</summary>
+        private sealed class LoopbackServer : IDisposable
+        {
+            private readonly TcpListener _listener = new TcpListener(IPAddress.Loopback, 0);
+            private readonly byte[] _answer;
+
+            internal LoopbackServer(string status, string headers)
+            {
+                _answer = Encoding.ASCII.GetBytes("HTTP/1.1 " + status + "\r\n" + headers + "Content-Length: 0\r\nConnection: close\r\n\r\n");
+                _listener.Start();
+                _ = ServeAsync();
+            }
+
+            internal string Url => "http://" + _listener.LocalEndpoint;
+
+            internal ConcurrentQueue<string> Requests { get; } = new ConcurrentQueue<string>();
+
+            public void Dispose() => _listener.Stop();
+
+            private async Task ServeAsync()
+            {
+                while (true)
+                {
+                    using TcpClient connection = await _listener.AcceptTcpClientAsync();
+                    using var reader = new StreamReader(connection.GetStream(), Encoding.ASCII);
+                    var head = new StringBuilder();
+                    int bodyLength = 0;
+                    while (await reader.ReadLineAsync() is { Length: > 0 } line)
+                    {
+                        head.Append(line).Append('\n');
+                        if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
+                        {
+                            bodyLength = int.Parse(line.AsSpan("Content-Length:".Length), NumberStyles.AllowLeadingWhite, CultureInfo.InvariantCulture);
+                        }
+                    }
+
+                    await reader.ReadBlockAsync(new char[bodyLength]);
+                    Requests.Enqueue(head.ToString());
+                    await connection.GetStream().WriteAsync(_answer);
+                }
             }
         }
     }

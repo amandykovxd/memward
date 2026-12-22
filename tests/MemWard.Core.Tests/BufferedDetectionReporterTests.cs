@@ -113,6 +113,30 @@ namespace MemWard.Tests
         }
 
         [Fact]
+        public void A_caller_with_a_synchronization_context_may_block_on_a_flush()
+        {
+            // For example a game's main thread that waits while quitting: nothing runs its context meanwhile.
+            SynchronizationContext? before = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(new BlockedContext());
+            try
+            {
+                var reporter = new BufferedDetectionReporter((_, ct) => Task.Run(() => Thread.Sleep(1), ct), maxBatchSize: 1);
+                reporter.OnDetection(Numbered(1));
+                reporter.OnDetection(Numbered(2));
+
+                Task<int> flush = reporter.FlushAsync();
+#pragma warning disable xUnit1031 // Blocking is what this test is about.
+                Assert.True(flush.Wait(TimeSpan.FromSeconds(30)));
+                Assert.Equal(2, flush.Result);
+#pragma warning restore xUnit1031
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(before);
+            }
+        }
+
+        [Fact]
         public void Works_as_a_hub_sink()
         {
             var hub = new DetectionHub();
@@ -128,6 +152,14 @@ namespace MemWard.Tests
             Assert.Throws<ArgumentNullException>(() => new BufferedDetectionReporter(null!));
             Assert.Throws<ArgumentOutOfRangeException>(() => new BufferedDetectionReporter((_, _) => Task.CompletedTask, capacity: 0));
             Assert.Throws<ArgumentOutOfRangeException>(() => new BufferedDetectionReporter((_, _) => Task.CompletedTask, maxBatchSize: 0));
+        }
+
+        /// <summary>The context of a thread that is blocked: posted work never runs.</summary>
+        private sealed class BlockedContext : SynchronizationContext
+        {
+            public override void Post(SendOrPostCallback d, object? state)
+            {
+            }
         }
     }
 }

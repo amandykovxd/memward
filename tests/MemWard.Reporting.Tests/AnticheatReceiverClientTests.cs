@@ -591,6 +591,25 @@ namespace MemWard.Reporting.Tests
         }
 
         [Fact]
+        public async Task A_call_cancelled_while_waiting_takes_nothing_and_does_not_hold_up_later_calls()
+        {
+            var receiver = new FakeReceiver();
+            var transport = new GatedTransport(receiver);
+            var client = new AnticheatReceiverClient(transport, new AnticheatReceiverOptions { CollectorId = "game-eu-1", TimeSource = Records.Clock() });
+            using var cancellation = new CancellationTokenSource();
+            Task running = client.SendAsync(Detections(1, 1));
+            Task waiting = client.SendAsync(Detections(2, 1), cancellation.Token);
+            Task later = client.SendAsync(Detections(3, 1));
+
+            await cancellation.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+            transport.Open();
+            await Task.WhenAll(running, later);
+
+            Assert.Equal(new[] { "detection 1", "detection 3" }, receiver.DeliveredMessages());
+        }
+
+        [Fact]
         public async Task A_failing_severity_mapping_takes_nothing()
         {
             var receiver = new FakeReceiver();
@@ -630,6 +649,23 @@ namespace MemWard.Reporting.Tests
             await Assert.ThrowsAsync<ArgumentNullException>(() => client.SendAsync(null!));
             await Assert.ThrowsAsync<ArgumentException>(() => client.SendAsync(new Detection[] { null! }));
             Assert.Empty(receiver.Requests);
+        }
+
+        /// <summary>Holds every request back until <see cref="Open"/> is called.</summary>
+        private sealed class GatedTransport : IAnticheatTransport
+        {
+            private readonly TaskCompletionSource<bool> _open = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            private readonly IAnticheatTransport _inner;
+
+            internal GatedTransport(IAnticheatTransport inner) => _inner = inner;
+
+            public async Task<AnticheatTransportResponse> SendAsync(string method, string path, string? jsonBody, CancellationToken cancellationToken)
+            {
+                await _open.Task.WaitAsync(cancellationToken);
+                return await _inner.SendAsync(method, path, jsonBody, cancellationToken);
+            }
+
+            internal void Open() => _open.SetResult(true);
         }
     }
 }

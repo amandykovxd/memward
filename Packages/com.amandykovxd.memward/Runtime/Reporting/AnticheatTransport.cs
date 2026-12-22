@@ -11,10 +11,10 @@ namespace MemWard.Reporting
     /// the endpoint bearer token, TLS settings and timeouts.
     /// </summary>
     /// <remarks>
-    /// The optional MemWard.Reporting.Http assembly provides one built on <c>HttpClient</c>. Where
-    /// <c>HttpClient</c> cannot reach the network (WebGL players), implement this interface with
-    /// <c>UnityWebRequest</c>. <see cref="AnticheatReceiverClient"/> does not switch threads, so a
-    /// transport called from Unity's main thread runs its continuations there.
+    /// Two optional assemblies provide one: MemWard.Reporting.Http, built on <c>HttpClient</c>, and
+    /// MemWard.Reporting.UnityWebRequest for Unity WebGL players, where <c>HttpClient</c> does not work.
+    /// <see cref="AnticheatReceiverClient"/> does not switch threads, so a transport called from Unity's
+    /// main thread runs its continuations there.
     /// </remarks>
     public interface IAnticheatTransport
     {
