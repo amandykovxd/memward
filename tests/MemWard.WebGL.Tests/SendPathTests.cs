@@ -40,7 +40,12 @@ namespace MemWard.WebGL.Tests
             var reporter = new BufferedDetectionReporter(client.SendAsync);
             Report(reporter, 1, 3);
 
-            await Task.WhenAll(reporter.FlushAsync(), client.FlushAsync(), client.HeartbeatAsync(), client.FlushAsync());
+            // The token makes a difference: .NET's SemaphoreSlim, which must not come back into the client, needs
+            // the thread pool only for a wait that can be cancelled. Unity's always does.
+            using var cancellation = new CancellationTokenSource();
+            CancellationToken token = cancellation.Token;
+            await Task.WhenAll(
+                reporter.FlushAsync(token), client.FlushAsync(token), client.HeartbeatAsync(token), client.FlushAsync(token));
 
             Assert.Equal(Messages(1, 3), receiver.DeliveredMessages());
             Assert.Equal(0, client.PendingRecordCount);
