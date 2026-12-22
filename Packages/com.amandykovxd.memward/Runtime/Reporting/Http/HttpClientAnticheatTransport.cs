@@ -24,13 +24,11 @@ namespace MemWard.Reporting
         /// <summary>The timeout of the <see cref="HttpClient"/> this transport creates, as in the anticheat shipper.</summary>
         public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(10);
 
-        private const int MaxResponseBytes = 1024 * 1024;
-
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
 
         private readonly HttpClient _client;
         private readonly bool _ownsClient;
-        private readonly string _baseUrl;
+        private readonly AnticheatEndpoint _endpoint;
         private readonly AuthenticationHeaderValue _authorization;
 
         /// <summary>Creates a transport.</summary>
@@ -49,50 +47,14 @@ namespace MemWard.Reporting
             HttpClient? httpClient = null,
             bool allowInsecureHttp = false)
         {
-            if (endpoint is null)
-            {
-                throw new ArgumentNullException(nameof(endpoint));
-            }
-
-            if (bearerToken is null)
-            {
-                throw new ArgumentNullException(nameof(bearerToken));
-            }
-
-            if (!endpoint.IsAbsoluteUri
-                || !(endpoint.Scheme == Uri.UriSchemeHttps || (allowInsecureHttp && endpoint.Scheme == Uri.UriSchemeHttp)))
-            {
-                throw new ArgumentException(
-                    allowInsecureHttp ? "The endpoint must be an http or https URL." : "The endpoint must be an https URL.",
-                    nameof(endpoint));
-            }
-
-            if (endpoint.UserInfo.Length > 0 || endpoint.Query.Length > 0 || endpoint.Fragment.Length > 0)
-            {
-                throw new ArgumentException("The endpoint must not contain user information, a query or a fragment.", nameof(endpoint));
-            }
-
-            if (bearerToken.Length < 32)
-            {
-                throw new ArgumentException("The bearer token must contain at least 32 characters.", nameof(bearerToken));
-            }
-
-            foreach (char c in bearerToken)
-            {
-                if (c <= ' ' || c > '~')
-                {
-                    throw new ArgumentException("The bearer token must contain only visible ASCII characters.", nameof(bearerToken));
-                }
-            }
-
-            _baseUrl = endpoint.AbsoluteUri.TrimEnd('/');
+            _endpoint = new AnticheatEndpoint(endpoint, bearerToken, allowInsecureHttp);
             _authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
             if (httpClient is null)
             {
                 _client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
                 {
                     Timeout = DefaultTimeout,
-                    MaxResponseContentBufferSize = MaxResponseBytes,
+                    MaxResponseContentBufferSize = AnticheatEndpoint.MaxResponseBytes,
                 };
                 _ownsClient = true;
             }
@@ -109,17 +71,8 @@ namespace MemWard.Reporting
             string? jsonBody,
             CancellationToken cancellationToken)
         {
-            if (method is null)
-            {
-                throw new ArgumentNullException(nameof(method));
-            }
-
-            if (path is null || path.Length == 0 || path[0] != '/')
-            {
-                throw new ArgumentException("The path must start with '/'.", nameof(path));
-            }
-
-            using (var request = new HttpRequestMessage(new HttpMethod(method), new Uri(_baseUrl + path)))
+            Uri uri = _endpoint.RequestUri(method, path);
+            using (var request = new HttpRequestMessage(new HttpMethod(method), uri))
             {
                 request.Headers.Authorization = _authorization;
                 request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
