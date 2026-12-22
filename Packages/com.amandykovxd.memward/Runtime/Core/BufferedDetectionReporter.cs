@@ -19,7 +19,7 @@ namespace MemWard
     /// </remarks>
     public sealed class BufferedDetectionReporter : IDetectionSink
     {
-#if UNITY_WEBGL
+#if UNITY_WEBGL && !UNITY_EDITOR
         // A WebGL player has one thread and no thread pool. A continuation that may leave the caller's context
         // is queued to the pool there and never runs, so FlushAsync has to stay on the main thread.
         private const bool StayOnCallersContext = true;
