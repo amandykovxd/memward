@@ -16,8 +16,8 @@ namespace MemWard.Reporting
     /// <remarks>
     /// It lives in its own assembly (MemWard.Reporting.Http) so that MemWard.Reporting does not depend on
     /// <c>System.Net.Http</c>. In Unity it is compiled only with the .NET Standard 2.1 API compatibility
-    /// level. WebGL players cannot use <see cref="HttpClient"/>; implement <see cref="IAnticheatTransport"/>
-    /// with <c>UnityWebRequest</c> there.
+    /// level. WebGL players cannot use <see cref="HttpClient"/>; MemWard.Reporting.UnityWebRequest has a
+    /// transport for them.
     /// </remarks>
     public sealed class HttpClientAnticheatTransport : IAnticheatTransport, IDisposable
     {

@@ -3,7 +3,8 @@
   <!--
     Optional reporting adapters (anticheat telemetry receiver format). Like the core, the sources live
     in the Unity package (Packages/com.amandykovxd.memward/Runtime/Reporting) so that Unity compiles
-    the same files. The HTTP transport under Http/ is a separate assembly; see MemWard.Reporting.Http.
+    the same files. The transports are separate assemblies: Http/ (see MemWard.Reporting.Http) and
+    UnityWebRequest/ (see build/UnityCompileCheck).
   -->
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
@@ -17,7 +18,7 @@
 
   <ItemGroup>
     <Compile Include="../../Packages/com.amandykovxd.memward/Runtime/Reporting/**/*.cs"
-             Exclude="../../Packages/com.amandykovxd.memward/Runtime/Reporting/Http/**"
+             Exclude="../../Packages/com.amandykovxd.memward/Runtime/Reporting/Http/**;../../Packages/com.amandykovxd.memward/Runtime/Reporting/UnityWebRequest/**"
              LinkBase="Reporting" />
   </ItemGroup>
 

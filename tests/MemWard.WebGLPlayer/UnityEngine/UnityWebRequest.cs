@@ -5,7 +5,8 @@
 //  - nothing can be changed after SendWebRequest;
 //  - timeout and Abort end the request with an error and without a status;
 //  - a redirect is followed up to redirectLimit times, with the same headers, and is an error at limit 0;
-//  - the body goes to DownloadHandler.ReceiveData in pieces, and returning false aborts the request.
+//  - the body goes to DownloadHandler.ReceiveData in pieces, and returning false aborts the request. A null
+//    buffer comes first, because the example in Unity's manual expects null and empty ones.
 #nullable enable
 using System;
 using System.Collections.Generic;
@@ -156,6 +157,11 @@ namespace UnityEngine.Networking
 
         private void Receive(ServerAnswer answer)
         {
+            if (_received == 0)
+            {
+                _downloadHandler?.Receive(null);
+            }
+
             _responseCode = answer.Status;
             int length = Math.Min(answer.BytesPerFrame, answer.Body.Length - _received);
             if (length > 0)
@@ -230,7 +236,7 @@ namespace UnityEngine.Networking
             _disposed = true;
         }
 
-        internal bool Receive(byte[] data) => ReceiveData(data, data.Length);
+        internal bool Receive(byte[]? data) => ReceiveData(data!, data?.Length ?? 0);
 
         protected virtual bool ReceiveData(byte[] data, int dataLength) => true;
     }

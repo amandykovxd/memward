@@ -1,0 +1,24 @@
+{
+  "name": "MemWard.Reporting.UnityWebRequest",
+  "rootNamespace": "MemWard.Reporting",
+  "references": [
+    "MemWard.Reporting"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "MEMWARD_UNITYWEBREQUEST"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.unity.modules.unitywebrequest",
+      "expression": "",
+      "define": "MEMWARD_UNITYWEBREQUEST"
+    }
+  ],
+  "noEngineReferences": false
+}

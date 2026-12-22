@@ -11,12 +11,17 @@ The projects here compile the package exactly as Unity's asmdefs split it:
 |---|---|---|---|
 | `Core/` | `MemWard.Core` | `Runtime/Core/**` | `UNITY_5_3_OR_NEWER`, `UNITY_2021_3_OR_NEWER` |
 | `Runtime/` | `MemWard.Unity` | `Runtime/Unity/**` | same |
+| `ReportingUnityWebRequest/` | `MemWard.Reporting.UnityWebRequest` | `Runtime/Reporting/UnityWebRequest/**` | same |
 | `Editor/` | `MemWard.Unity.Editor` | `Editor/**` | same + `UNITY_EDITOR` |
 | `Samples/` | (imported sample) | `Samples~/**` | same |
 
-`MemWard.Reporting` and `MemWard.Reporting.Http` (`Runtime/Reporting/**`) have no Unity-specific
-code and set `noEngineReferences`, so they are compiled only by `src/MemWard.Reporting` and
+`MemWard.Reporting` and `MemWard.Reporting.Http` (the rest of `Runtime/Reporting/**`) use no engine
+code and set `noEngineReferences`, so they are compiled by `src/MemWard.Reporting` and
 `src/MemWard.Reporting.Http`, with the same language version and target.
+
+`tests/MemWard.WebGLPlayer` compiles the core and the reporting code once more, with `UNITY_WEBGL`
+defined and against a small *working* fake of the engine, so that tests can run the reporting path
+on a single thread. A test keeps the API of that fake the same as the stubs'.
 
 What this proves: the Unity-specific code paths (`#if UNITY_5_3_OR_NEWER`) compile with C# 9,
 nullable annotations and the repository's analyzers, against the API surface as the stubs
