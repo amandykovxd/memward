@@ -11,7 +11,7 @@ namespace MemWard.Reporting
     /// <summary>
     /// An <see cref="IAnticheatTransport"/> built on <see cref="HttpClient"/>, sending requests the way the
     /// anticheat shipper does: <c>Authorization: Bearer</c>, <c>Content-Type: application/json</c>, a 10
-    /// second timeout, HTTPS only unless plain HTTP is allowed explicitly.
+    /// second timeout, no redirects, HTTPS only unless plain HTTP is allowed explicitly.
     /// </summary>
     /// <remarks>
     /// It lives in its own assembly (MemWard.Reporting.Http) so that MemWard.Reporting does not depend on
@@ -38,7 +38,9 @@ namespace MemWard.Reporting
         /// <param name="bearerToken">The receiver's endpoint token (at least 32 characters, as the receiver requires).</param>
         /// <param name="httpClient">
         /// The client to send with; it is not disposed with the transport. <c>null</c> creates one with a 10
-        /// second timeout, which the transport owns.
+        /// second timeout that does not follow redirects, which the transport owns. Turn redirects off in
+        /// your own client too (<see cref="HttpClientHandler.AllowAutoRedirect"/>): they can carry the
+        /// records, and in some Unity players also the bearer token, to another host.
         /// </param>
         /// <param name="allowInsecureHttp">Allows an <c>http://</c> endpoint, for local tests only: the token and records travel in clear text.</param>
         public HttpClientAnticheatTransport(
@@ -87,7 +89,11 @@ namespace MemWard.Reporting
             _authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
             if (httpClient is null)
             {
-                _client = new HttpClient { Timeout = DefaultTimeout, MaxResponseContentBufferSize = MaxResponseBytes };
+                _client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+                {
+                    Timeout = DefaultTimeout,
+                    MaxResponseContentBufferSize = MaxResponseBytes,
+                };
                 _ownsClient = true;
             }
             else
