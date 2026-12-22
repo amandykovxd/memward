@@ -33,13 +33,13 @@ All notable changes to this project are documented here. The format follows
   anticheat's verifier and shipper. `MemWard.Reporting.Http` adds an `HttpClient` transport. CI
   checks the output against anticheat's reference receiver, shipper and verifier.
 
+### Changed
+- Run the core test project on both .NET 8 and .NET 10 (#9).
+
 ### Known limitations
 - The Unity layer has not been run inside the Unity editor, a player or IL2CPP (#4).
 - No benchmarks yet (#5).
 - `MemWard.Reporting.Http` needs the .NET Standard 2.1 API compatibility level and does not work in
   WebGL players; there is no `UnityWebRequest` transport yet.
-
-### Changed
-- Run the core test project on both .NET 8 and .NET 10 (#9).
 
 [Unreleased]: https://github.com/amandykovxd/memward/commits/main
