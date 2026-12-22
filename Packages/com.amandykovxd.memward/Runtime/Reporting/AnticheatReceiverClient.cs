@@ -96,9 +96,7 @@ namespace MemWard.Reporting
     /// </para>
     /// <para>Thread-safe: concurrent calls are processed one at a time.</para>
     /// </remarks>
-#pragma warning disable CA1001 // The SemaphoreSlim needs disposing only after AvailableWaitHandle is used, which this class never does.
     public sealed class AnticheatReceiverClient
-#pragma warning restore CA1001
     {
         // A batch body without its records: the fixed text plus three numbers of up to 19 digits.
         private const int BatchEnvelopeBytes = 320;
@@ -107,7 +105,7 @@ namespace MemWard.Reporting
 
         private readonly IAnticheatTransport _transport;
         private readonly AnticheatReceiverOptions _options;
-        private readonly SemaphoreSlim _io = new SemaphoreSlim(1, 1);
+        private readonly AsyncLock _io = new AsyncLock();
         private readonly object _gate = new object();
         private Session _session;
         private AnticheatReceiverException? _fault;
@@ -226,7 +224,7 @@ namespace MemWard.Reporting
                 }
             }
 
-            await _io.WaitAsync(cancellationToken);
+            await _io.EnterAsync(cancellationToken);
             try
             {
                 ThrowIfStopped();
@@ -245,7 +243,7 @@ namespace MemWard.Reporting
             }
             finally
             {
-                _io.Release();
+                _io.Exit();
             }
         }
 
@@ -258,7 +256,7 @@ namespace MemWard.Reporting
         /// <exception cref="AnticheatReceiverException">The receiver rejected a request, or the client has stopped.</exception>
         public async Task<int> FlushAsync(CancellationToken cancellationToken = default)
         {
-            await _io.WaitAsync(cancellationToken);
+            await _io.EnterAsync(cancellationToken);
             try
             {
                 ThrowIfStopped();
@@ -268,7 +266,7 @@ namespace MemWard.Reporting
             }
             finally
             {
-                _io.Release();
+                _io.Exit();
             }
         }
 
@@ -281,7 +279,7 @@ namespace MemWard.Reporting
         /// <exception cref="AnticheatReceiverException">The receiver rejected a request, or the client has stopped.</exception>
         public async Task<long?> HeartbeatAsync(CancellationToken cancellationToken = default)
         {
-            await _io.WaitAsync(cancellationToken);
+            await _io.EnterAsync(cancellationToken);
             try
             {
                 ThrowIfStopped();
@@ -293,7 +291,7 @@ namespace MemWard.Reporting
             }
             finally
             {
-                _io.Release();
+                _io.Exit();
             }
         }
 
