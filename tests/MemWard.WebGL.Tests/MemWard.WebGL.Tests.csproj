@@ -13,6 +13,8 @@
   <ItemGroup>
     <Compile Include="../MemWard.Reporting.Tests/FakeReceiver.cs;../MemWard.Reporting.Tests/Records.cs" LinkBase="Reporting" />
     <ProjectReference Include="../MemWard.WebGLPlayer/MemWard.WebGLPlayer.csproj" />
+    <!-- Only to compare the fake engine's API with it, hence the alias: both declare UnityEngine types. -->
+    <ProjectReference Include="../../build/UnityCompileCheck/UnityStubs/UnityEngine.Stubs.csproj" Aliases="stubs" />
   </ItemGroup>
 
   <ItemGroup>

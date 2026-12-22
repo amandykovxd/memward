@@ -13,7 +13,7 @@ namespace MemWard.WebGLPlayer
     /// <remarks>
     /// A WebGL player has no second thread and no thread pool, but the .NET runtime running the tests has
     /// both. Work that comes back to the player from another thread would be lost in WebGL, so
-    /// <see cref="Run"/> fails when that happens.
+    /// <see cref="Run"/> fails when that happens. It also fails if a web request is not disposed.
     /// </remarks>
     internal sealed class Player : SynchronizationContext, ITimeSource
     {
@@ -22,17 +22,24 @@ namespace MemWard.WebGLPlayer
         /// <summary>Ten simulated minutes: anything still waiting then waits for something that will never happen.</summary>
         private const int MaxFrames = 36_000;
 
+        [ThreadStatic]
+        private static Player? _running;
+
         private static readonly DateTime Start = new DateTime(2026, 3, 1, 12, 0, 0, DateTimeKind.Utc);
 
         private readonly int _thread = Environment.CurrentManagedThreadId;
         private readonly object _gate = new object();
         private readonly List<(double Due, TaskCompletionSource<bool> Done)> _waits = new List<(double, TaskCompletionSource<bool>)>();
+        private readonly bool _otherThreads;
         private List<Action> _posted = new List<Action>();
         private string? _postedFromElsewhere;
 
-        private Player()
-        {
-        }
+        private Player(bool otherThreads) => _otherThreads = otherThreads;
+
+        /// <summary>The player whose main thread this is. Throws on any other thread, as most of Unity's API does.</summary>
+        internal static Player Running => _running ?? throw new InvalidOperationException("This can only be called from the main thread.");
+
+        internal Network Network { get; } = new Network();
 
         /// <summary>Simulated seconds since the player started.</summary>
         internal double Time { get; private set; }
@@ -44,10 +51,13 @@ namespace MemWard.WebGLPlayer
         public long UtcTicks => Start.Ticks + MonotonicTicks;
 
         /// <summary>Starts a player on this thread and runs frames until the game's task is done.</summary>
-        internal static void Run(Func<Player, Task> game)
+        /// <param name="game">Runs on the player's main thread.</param>
+        /// <param name="otherThreads">Allows work from other threads, which exist in the editor and in other players.</param>
+        internal static void Run(Func<Player, Task> game, bool otherThreads = false)
         {
             SynchronizationContext? before = Current;
-            var player = new Player();
+            var player = new Player(otherThreads);
+            _running = player;
             SetSynchronizationContext(player);
             try
             {
@@ -63,10 +73,15 @@ namespace MemWard.WebGLPlayer
                 }
 
                 task.GetAwaiter().GetResult();
+                if (player.Network.Live != 0)
+                {
+                    throw new InvalidOperationException(player.Network.Live + " web requests or handlers were not disposed.");
+                }
             }
             finally
             {
                 SetSynchronizationContext(before);
+                _running = null;
             }
         }
 
@@ -83,7 +98,7 @@ namespace MemWard.WebGLPlayer
         {
             lock (_gate)
             {
-                if (Environment.CurrentManagedThreadId != _thread)
+                if (!_otherThreads && Environment.CurrentManagedThreadId != _thread)
                 {
                     _postedFromElsewhere ??= Environment.StackTrace;
                 }
@@ -97,7 +112,13 @@ namespace MemWard.WebGLPlayer
 
         private void Frame()
         {
+            if (_otherThreads)
+            {
+                Thread.Sleep(1); // Let them run: simulated time is not theirs.
+            }
+
             Time += FrameSeconds;
+            Network.Update();
             foreach ((double _, TaskCompletionSource<bool> done) in _waits.FindAll(w => w.Due <= Time))
             {
                 done.SetResult(true);
