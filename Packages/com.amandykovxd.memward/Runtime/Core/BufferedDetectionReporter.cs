@@ -19,6 +19,15 @@ namespace MemWard
     /// </remarks>
     public sealed class BufferedDetectionReporter : IDetectionSink
     {
+#if UNITY_WEBGL
+        // A WebGL player has one thread and no thread pool. A continuation that may leave the caller's context
+        // is queued to the pool there and never runs, so FlushAsync has to stay on the main thread.
+        private const bool StayOnCallersContext = true;
+#else
+        // Everywhere else FlushAsync does not need the caller's thread, so the caller may block on it.
+        private const bool StayOnCallersContext = false;
+#endif
+
         private readonly object _gate = new object();
         private readonly LinkedList<Detection> _queue = new LinkedList<Detection>();
         private readonly Func<IReadOnlyList<Detection>, CancellationToken, Task> _send;
@@ -28,7 +37,11 @@ namespace MemWard
         private int _flushing;
 
         /// <summary>Creates a reporter.</summary>
-        /// <param name="send">Delivers one batch, e.g. by POSTing <see cref="Detection.ToJson"/> lines to your server.</param>
+        /// <param name="send">
+        /// Delivers one batch, e.g. by POSTing <see cref="Detection.ToJson"/> lines to your server. The first
+        /// batch of a flush is sent on the thread that called <see cref="FlushAsync"/>; later ones may be sent
+        /// on another thread, except in Unity WebGL builds, which have only one.
+        /// </param>
         /// <param name="capacity">Maximum number of buffered detections.</param>
         /// <param name="maxBatchSize">Maximum number of detections handed to <paramref name="send"/> at once.</param>
         public BufferedDetectionReporter(
@@ -107,7 +120,7 @@ namespace MemWard
 
                     try
                     {
-                        await _send(batch, cancellationToken).ConfigureAwait(false);
+                        await _send(batch, cancellationToken).ConfigureAwait(StayOnCallersContext);
                     }
                     catch
                     {

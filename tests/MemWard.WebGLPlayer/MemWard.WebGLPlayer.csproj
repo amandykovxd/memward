@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A stand-in for a Unity WebGL build, for tests: the package's core and reporting sources compiled
+    with that platform's defines against a small fake engine (UnityEngine/), and a player loop with a
+    single thread to run them in. It contains no Unity code and says nothing about IL2CPP or browsers.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <DefineConstants>$(DefineConstants);UNITY_5_3_OR_NEWER;UNITY_2021_3_OR_NEWER;UNITY_WEBGL</DefineConstants>
+    <RootNamespace>MemWard.WebGLPlayer</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../Packages/com.amandykovxd.memward/Runtime/Core/**/*.cs" LinkBase="Package/Core" />
+    <Compile Include="../../Packages/com.amandykovxd.memward/Runtime/Reporting/**/*.cs"
+             Exclude="../../Packages/com.amandykovxd.memward/Runtime/Reporting/Http/**"
+             LinkBase="Package/Reporting" />
+  </ItemGroup>
+
+</Project>
