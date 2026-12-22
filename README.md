@@ -386,7 +386,6 @@ Good first issues and help wanted:
 - [#6](https://github.com/amandykovxd/memward/issues/6) `ProtectedVector2` and `ProtectedQuaternion`, *good first issue*
 - [#7](https://github.com/amandykovxd/memward/issues/7) Optional throttling of repeated detections, *good first issue*
 - [#8](https://github.com/amandykovxd/memward/issues/8) Unity Test Framework tests, *help wanted*
-- [#9](https://github.com/amandykovxd/memward/issues/9) Run core tests on net8.0/Mono, *good first issue*
 
 ## Building
 
