@@ -433,7 +433,8 @@ namespace MemWard.Tests
             }
 
             string xml = System.Text.Encoding.UTF8.GetString(bytes);
-            Assert.DoesNotContain("987654", xml, StringComparison.Ordinal);
+            // A masked value is a random number, so 987654 can be a part of it by chance.
+            Assert.DoesNotMatch(@"(?<![0-9])987654(?![0-9])", xml);
             Assert.DoesNotContain("Hero", xml, StringComparison.Ordinal);
 
             SampleSave copy;
